@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BNB Smart Chain — Investment Signup (Final)</title>
+<style>
+  :root{
+    --bnb-gold: #F3BA2F;
+    --bnb-dark: #071033;
+    --muted: #6b7280;
+    --glass: rgba(255,255,255,0.78);
+    --card-shadow: 0 20px 60px rgba(2,6,23,0.07);
+    --btn-gradient: linear-gradient(90deg, #F3BA2F 0%, #f5c84a 100%);
+  }
+
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial;-webkit-font-smoothing:antialiased;}
+  body{
+    background: linear-gradient(180deg,#fbfbfc 0%, #eef7ff 100%);
+    color:var(--bnb-dark);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* ---------- Canvas background (soft) ---------- */
+  #bgChart {
+    position: fixed;
+    inset: 0;
+    width:100vw;
+    height:100vh;
+    z-index:0;
+    pointer-events: none;
+    opacity: 0.07;             /* very soft */
+    filter: blur(9px) contrast(1.02);
+    mix-blend-mode: soft-light;
+    background: radial-gradient(circle at 20% 20%, rgba(243,186,47,0.02), transparent 15%),
+                radial-gradient(circle at 80% 30%, rgba(7,16,51,0.02), transparent 18%);
+  }
+
+  /* ---------- floating soft blobs ---------- */
+  .float-wrap{ position:fixed; inset:0; z-index:1; pointer-events:none; }
+  .blob{ position:absolute; filter: blur(22px) saturate(110%); opacity:.88; mix-blend-mode:screen; border-radius:26%; }
+  .blob.b1{ left:-8%; top:-6%; width:360px; height:360px; background:linear-gradient(135deg,#f5cf73,#ffd9a6); transform: translateZ(0);}
+  .blob.b2{ right:-10%; top:6%; width:420px; height:420px; background:linear-gradient(135deg,#f3ba2f,#ffd27a);}
+  .blob.b3{ left:18%; bottom:-8%; width:260px; height:260px; background:linear-gradient(135deg,#fff0c4,#ffe9b3); }
+
+  /* ---------- Loader ---------- */
+  #loader {
+    position: fixed; inset:0; z-index:9999;
+    display:flex; align-items:center; justify-content:center; background: rgba(255,255,255,0.96);
+    transition: opacity .35s ease, visibility .35s ease;
+  }
+  #loader.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  .loader-card { background: var(--glass); padding:16px 18px; border-radius:12px; display:flex; gap:12px; align-items:center; box-shadow:var(--card-shadow); border:1px solid rgba(2,6,23,0.04); }
+  .loader-brand { width:64px; height:64px; border-radius:10px; object-fit:cover; box-shadow:0 10px 30px rgba(243,186,47,0.08); }
+  .loader-title{ font-weight:800; color:var(--bnb-dark); }
+  .loader-sub{ color:var(--muted); font-size:13px; margin-top:6px; }
+
+  /* ---------- Layout ---------- */
+  .container { position:relative; z-index:5; max-width:1100px; margin:56px auto; padding:18px; }
+  .card { display:grid; grid-template-columns:420px 1fr; gap:22px; align-items:start; }
+  @media (max-width:980px){ .card{ grid-template-columns:1fr; padding:12px; } }
+
+  .panel {
+    background: linear-gradient(180deg, rgba(255,255,255,0.86), rgba(255,255,255,0.80));
+    border-radius:14px; padding:18px; box-shadow:var(--card-shadow); border:1px solid rgba(2,6,23,0.04);
+    backdrop-filter: blur(8px);
+  }
+
+  .header { display:flex; gap:12px; align-items:center; }
+  .brand-pill { width:56px;height:56px;border-radius:12px; display:grid; place-items:center; color:white; font-weight:800; font-size:16px; background:var(--btn-gradient); overflow:hidden; }
+  .brand-img { width:100%; height:100%; object-fit:cover; }
+
+  .title { font-size:18px; font-weight:800; }
+  .subtitle { color:var(--muted); font-size:13px; margin-top:6px; }
+
+  /* stats removed per request (kept area spacing) */
+  .spacer{ height:12px; }
+
+  /* fields */
+  .field { margin-bottom:15px; }
+  label{ display:block; margin-bottom:10px; font-weight:700; color:var(--bnb-dark); font-size:13px; }
+  input, select, textarea {
+    width:100%; padding:12px 14px; border-radius:10px; border:1px solid rgba(2,6,23,0.08);
+    background: linear-gradient(180deg,#fff,#fbfdff); outline:none; transition: box-shadow .14s, transform .12s; font-size:14px;
+  }
+  input:focus, select:focus, textarea:focus { box-shadow: 0 14px 32px rgba(243,186,47,0.08); transform: translateY(-3px); border-color: rgba(243,186,47,0.6); }
+
+  /* chips: solid with tick */
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+  .chip { position:relative; display:inline-flex; align-items:center; gap:10px; padding:8px 12px; border-radius:10px; background:white; border:1px solid rgba(2,6,23,0.06); font-weight:700; cursor:pointer; user-select:none; color:var(--bnb-dark); }
+  .chip input { position:absolute; left:8px; top:8px; width:18px; height:18px; opacity:0; }
+  .chip .tick { width:18px; height:18px; border-radius:6px; border:1px solid rgba(2,6,23,0.06); display:inline-grid; place-items:center; font-size:12px; color:transparent; transition: all .18s ease; }
+  .chip.checked { background: var(--btn-gradient); color: white; border-color: rgba(255,255,255,0.08); box-shadow: 0 12px 30px rgba(243,186,47,0.10); transform: translateY(-4px); }
+  .chip.checked .tick { background: rgba(255,255,255,0.12); color:white; }
+
+  /* actions */
+  .actions { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-top:12px; }
+  .btn { padding:12px 16px; border-radius:12px; font-weight:800; cursor:pointer; border:none; color:white; background:var(--btn-gradient); box-shadow:0 14px 36px rgba(243,186,47,0.12); transition: transform .12s ease, box-shadow .12s ease; }
+  .btn.secondary { background:transparent; color:var(--bnb-dark); border:1px solid rgba(2,6,23,0.06); box-shadow:none; font-weight:700; }
+
+  .btn:active { transform: translateY(1px) scale(.998); }
+
+  /* ripple helper */
+  .ripple { position:absolute; border-radius:999px; transform: scale(0); animation: ripple .6s linear; background: rgba(255,255,255,0.18); pointer-events:none; }
+  @keyframes ripple{ to { transform: scale(6); opacity:0; } }
+
+  /* modal */
+  .modal { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:9998; background: rgba(2,6,23,0.04); visibility:hidden; opacity:0; transition: all .18s ease; }
+  .modal.show{ visibility:visible; opacity:1; }
+  .modal-card{ background:white; padding:24px; border-radius:12px; box-shadow:var(--card-shadow); text-align:center; border:1px solid rgba(2,6,23,0.04); width:min(560px,94%); }
+  .check{ width:86px; height:86px; border-radius:999px; display:grid; place-items:center; margin:0 auto 12px; background:var(--btn-gradient); color:white; font-size:36px; box-shadow:0 12px 40px rgba(243,186,47,0.12); transform:scale(.95); animation: pop .36s ease forwards; }
+  @keyframes pop{ to { transform:scale(1); } }
+
+  @media (max-width:640px){
+    .card{ gap:12px; }
+    .brand-pill{ width:48px;height:48px; }
+    .panel{ padding:14px; }
+    .actions{ flex-direction:column-reverse; align-items:stretch; }
+  }
+</style>
+</head>
+<body>
+
+  <!-- floating blobs -->
+  <div class="float-wrap" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+  </div>
+
+  <!-- canvas background -->
+  <canvas id="bgChart" aria-hidden="true"></canvas>
+
+  <!-- loader -->
+  <div id="loader" role="status" aria-live="polite">
+    <div class="loader-card">
+      <img id="loaderBrand" class="loader-brand" src="" alt="brand">
+      <div>
+        <div class="loader-title">BNB Smart Chain</div>
+        <div class="loader-sub">Preparing your secure signup experience…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- main -->
+  <main class="container" id="main" aria-hidden="true">
+    <div class="card" role="form">
+      <!-- left panel -->
+      <section class="panel">
+        <div class="header">
+          <div class="brand-pill" aria-hidden="true">
+            <img id="brandLogo" class="brand-img" src="" alt="">
+          </div>
+          <div>
+            <div class="title">BNB Smart Chain  Investor Signup</div>
+          </div>
+        </div>
+
+        <div class="spacer"></div>
+        <div style="color:var(--muted); margin-top:8px; font-size:14px;">
+          Take full control of your investments with BNB, grow your investments securely with blockchain technology, giving you full control over your digital assets anytime, anywhere.</div>
+      </section>
+
+      <!-- right panel: form -->
+      <section class="panel">
+        <form id="investForm" autocomplete="off">
+          <div class="field">
+            <label for="fullName">Full name</label>
+            <input id="fullName" name="fullName" type="text" required placeholder="Jane Doe">
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 160px; gap:12px;">
+            <div class="field">
+              <label for="email">Email</label>
+              <input id="email" name="email" type="email" required placeholder="you@domain.com">
+            </div>
+            <div class="field">
+              <label for="phone">Phone</label>
+              <input id="phone" name="phone" type="tel" required placeholder="+1 555 555 5555">
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px;">
+            <div class="field">
+              <label for="country">Country</label>
+              <select id="country" name="country" required>
+                <option value="">Select country</option>
+               <option value="AF">Afghanistan</option>
+                <option value="AL">Albania</option>
+                <option value="DZ">Algeria</option>
+                <option value="AD">Andorra</option>
+                <option value="AO">Angola</option>
+                <option value="AG">Antigua and Barbuda</option>
+                <option value="AR">Argentina</option>
+                <option value="AM">Armenia</option>
+                <option value="AU">Australia</option>
+                <option value="AT">Austria</option>
+                <option value="AZ">Azerbaijan</option>
+                <option value="BS">Bahamas</option>
+                <option value="BH">Bahrain</option>
+                <option value="BD">Bangladesh</option>
+                <option value="BB">Barbados</option>
+                <option value="BY">Belarus</option>
+                <option value="BE">Belgium</option>
+                <option value="BZ">Belize</option>
+                <option value="BJ">Benin</option>
+                <option value="BT">Bhutan</option>
+                <option value="BO">Bolivia</option>
+                <option value="BA">Bosnia and Herzegovina</option>
+                <option value="BW">Botswana</option>
+                <option value="BR">Brazil</option>
+                <option value="BN">Brunei</option>
+                <option value="BG">Bulgaria</option>
+                <option value="BF">Burkina Faso</option>
+                <option value="BI">Burundi</option>
+                <option value="KH">Cambodia</option>
+                <option value="CM">Cameroon</option>
+                <option value="CA">Canada</option>
+                <option value="CV">Cape Verde</option>
+                <option value="CF">Central African Republic</option>
+                <option value="TD">Chad</option>
+                <option value="CL">Chile</option>
+                <option value="CN">China</option>
+                <option value="CO">Colombia</option>
+                <option value="KM">Comoros</option>
+                <option value="CG">Congo</option>
+                <option value="CR">Costa Rica</option>
+                <option value="HR">Croatia</option>
+                <option value="CU">Cuba</option>
+                <option value="CY">Cyprus</option>
+                <option value="CZ">Czech Republic</option>
+                <option value="DK">Denmark</option>
+                <option value="DJ">Djibouti</option>
+                <option value="DM">Dominica</option>
+                <option value="DO">Dominican Republic</option>
+                <option value="EC">Ecuador</option>
+                <option value="EG">Egypt</option>
+                <option value="SV">El Salvador</option>
+                <option value="GQ">Equatorial Guinea</option>
+                <option value="ER">Eritrea</option>
+                <option value="EE">Estonia</option>
+                <option value="SZ">Eswatini</option>
+                <option value="ET">Ethiopia</option>
+                <option value="FJ">Fiji</option>
+                <option value="FI">Finland</option>
+                <option value="FR">France</option>
+                <option value="GA">Gabon</option>
+                <option value="GM">Gambia</option>
+                <option value="GE">Georgia</option>
+                <option value="DE">Germany</option>
+                <option value="GH">Ghana</option>
+                <option value="GR">Greece</option>
+                <option value="GD">Grenada</option>
+                <option value="GT">Guatemala</option>
+                <option value="GN">Guinea</option>
+                <option value="GW">Guinea-Bissau</option>
+                <option value="GY">Guyana</option>
+                <option value="HT">Haiti</option>
+                <option value="HN">Honduras</option>
+                <option value="HU">Hungary</option>
+                <option value="IS">Iceland</option>
+                <option value="IN">India</option>
+                <option value="ID">Indonesia</option>
+                <option value="IR">Iran</option>
+                <option value="IQ">Iraq</option>
+                <option value="IE">Ireland</option>
+                <option value="IL">Israel</option>
+                <option value="IT">Italy</option>
+                <option value="JM">Jamaica</option>
+                <option value="JP">Japan</option>
+                <option value="JO">Jordan</option>
+                <option value="KZ">Kazakhstan</option>
+                <option value="KE">Kenya</option>
+                <option value="KI">Kiribati</option>
+                <option value="KW">Kuwait</option>
+                <option value="KG">Kyrgyzstan</option>
+                <option value="LA">Laos</option>
+                <option value="LV">Latvia</option>
+                <option value="LB">Lebanon</option>
+                <option value="LS">Lesotho</option>
+                <option value="LR">Liberia</option>
+                <option value="LY">Libya</option>
+                <option value="LI">Liechtenstein</option>
+                <option value="LT">Lithuania</option>
+                <option value="LU">Luxembourg</option>
+                <option value="MG">Madagascar</option>
+                <option value="MW">Malawi</option>
+                <option value="MY">Malaysia</option>
+                <option value="MV">Maldives</option>
+                <option value="ML">Mali</option>
+                <option value="MT">Malta</option>
+                <option value="MH">Marshall Islands</option>
+                <option value="MR">Mauritania</option>
+                <option value="MU">Mauritius</option>
+                <option value="MX">Mexico</option>
+                <option value="FM">Micronesia</option>
+                <option value="MD">Moldova</option>
+                <option value="MC">Monaco</option>
+                <option value="MN">Mongolia</option>
+                <option value="ME">Montenegro</option>
+                <option value="MA">Morocco</option>
+                <option value="MZ">Mozambique</option>
+                <option value="MM">Myanmar</option>
+                <option value="NA">Namibia</option>
+                <option value="NR">Nauru</option>
+                <option value="NP">Nepal</option>
+                <option value="NL">Netherlands</option>
+                <option value="NZ">New Zealand</option>
+                <option value="NI">Nicaragua</option>
+                <option value="NE">Niger</option>
+                <option value="NG">Nigeria</option>
+                <option value="KP">North Korea</option>
+                <option value="MK">North Macedonia</option>
+                <option value="NO">Norway</option>
+                <option value="OM">Oman</option>
+                <option value="PK">Pakistan</option>
+                <option value="PW">Palau</option>
+                <option value="PA">Panama</option>
+                <option value="PG">Papua New Guinea</option>
+                <option value="PY">Paraguay</option>
+                <option value="PE">Peru</option>
+                <option value="PH">Philippines</option>
+                <option value="PL">Poland</option>
+                <option value="PT">Portugal</option>
+                <option value="QA">Qatar</option>
+                <option value="RO">Romania</option>
+                <option value="RU">Russia</option>
+                <option value="RW">Rwanda</option>
+                <option value="KN">Saint Kitts and Nevis</option>
+                <option value="LC">Saint Lucia</option>
+                <option value="VC">Saint Vincent and the Grenadines</option>
+                <option value="WS">Samoa</option>
+                <option value="SM">San Marino</option>
+                <option value="ST">Sao Tome and Principe</option>
+                <option value="SA">Saudi Arabia</option>
+                <option value="SN">Senegal</option>
+                <option value="RS">Serbia</option>
+                <option value="SC">Seychelles</option>
+                <option value="SL">Sierra Leone</option>
+                <option value="SG">Singapore</option>
+                <option value="SK">Slovakia</option>
+                <option value="SI">Slovenia</option>
+                <option value="SB">Solomon Islands</option>
+                <option value="SO">Somalia</option>
+                <option value="ZA">South Africa</option>
+                <option value="KR">South Korea</option>
+                <option value="SS">South Sudan</option>
+                <option value="ES">Spain</option>
+                <option value="LK">Sri Lanka</option>
+                <option value="SD">Sudan</option>
+                <option value="SR">Suriname</option>
+                <option value="SE">Sweden</option>
+                <option value="CH">Switzerland</option>
+                <option value="SY">Syria</option>
+                <option value="TW">Taiwan</option>
+                <option value="TJ">Tajikistan</option>
+                <option value="TZ">Tanzania</option>
+                <option value="TH">Thailand</option>
+                <option value="TL">Timor-Leste</option>
+                <option value="TG">Togo</option>
+                <option value="TO">Tonga</option>
+                <option value="TT">Trinidad and Tobago</option>
+                <option value="TN">Tunisia</option>
+                <option value="TR">Turkey</option>
+                <option value="TM">Turkmenistan</option>
+                <option value="TV">Tuvalu</option>
+                <option value="UG">Uganda</option>
+                <option value="UA">Ukraine</option>
+                <option value="AE">United Arab Emirates</option>
+                <option value="GB">United Kingdom</option>
+                <option value="US">United States</option>
+                <option value="UY">Uruguay</option>
+                <option value="UZ">Uzbekistan</option>
+                <option value="VU">Vanuatu</option>
+                <option value="VA">Vatican City</option>
+                <option value="VE">Venezuela</option>
+                <option value="VN">Vietnam</option>
+                <option value="YE">Yemen</option>
+                <option value="ZM">Zambia</option>
+                <option value="ZW">Zimbabwe</option>
+            </div>
+
+            <div class="field">
+              <label for="state">State / Region</label>
+              <input id="state" name="state" placeholder="State / Province">
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:10px;">
+            <label for="wallet">Wallet you'll use</label>
+            <select id="wallet" name="wallet">
+              <option value="metamask">MetaMask</option>
+              <option value="trustwallet">Trust Wallet</option>
+              <option value="binance_chain_wallet">Binance Chain Wallet</option>
+              <option value="hardware">Hardware Wallet (Ledger/Trezor)</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+
+          <div style="margin-top:10px;">
+            <label>Preferred contact platform(s)</label>
+            <div class="chips" id="chips" role="group" aria-label="preferred contact platforms">
+              <label class="chip"><span class="tick">✓</span><input type="checkbox" name="contact" value="email" checked /> Email</label>
+              <label class="chip"><span class="tick">✓</span><input type="checkbox" name="contact" value="whatsapp" /> WhatsApp</label>
+              <label class="chip"><span class="tick">✓</span><input type="checkbox" name="contact" value="telegram" /> Telegram</label>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:12px;">
+            <label for="notes">Notes (optional)</label>
+            <textarea id="notes" name="notes" rows="3" placeholder="Preferred contact hours, timezone, questions..."></textarea>
+          </div>
+
+          <div class="actions">
+            <button type="button" class="btn secondary" id="previewBtn">Preview draft</button>
+            <div style="position:relative">
+              <button type="submit" class="btn" id="submitBtn">Submit</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- modal -->
+  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="modal-card">
+      <div class="check">✓</div>
+      <h3 style="margin:8px 0 6px;font-size:18px;font-weight:800;color:var(--bnb-dark)">Draft prepared</h3>
+      <p style="color:var(--muted);margin-bottom:16px;">Your signup draft is open in your email client. Press send to complete the setup.</p>
+      <button class="btn secondary" id="closeModal">Close</button>
+    </div>
+  </div>
+
+<script>
+/* ========= CONFIG: replace these with your values ========= */
+const COMPANY_EMAIL = "Officialbnbsmartchains@gmail.com";   // <-- your inbox
+const BRAND_IMAGES = ["bnb.jpg"];            // <-- add more files to cycle, e.g. ["a.jpg","b.jpg"]
+/* ======================================================= */
+
+/* ---- wire brand images and optional cycler ---- */
+const loaderBrand = document.getElementById('loaderBrand');
+const brandLogo = document.getElementById('brandLogo');
+let brandIndex = 0;
+function setBrand(i=0){ loaderBrand.src = BRAND_IMAGES[i] || BRAND_IMAGES[0]; brandLogo.src = BRAND_IMAGES[i] || BRAND_IMAGES[0]; }
+setBrand(0);
+if (BRAND_IMAGES.length > 1){
+  setInterval(()=> { brandIndex = (brandIndex + 1) % BRAND_IMAGES.length; setBrand(brandIndex); }, 2200);
+}
+
+/* ---- soft animated background (random walk) ---- */
+const canvas = document.getElementById('bgChart');
+const ctx = canvas.getContext('2d');
+function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+resize(); window.addEventListener('resize', resize);
+
+const POINTS = Math.max(80, Math.floor(window.innerWidth / 12));
+let data = [];
+let base = 320 + Math.random()*40;
+for (let i=0;i<POINTS;i++) data.push(base += (Math.random()-0.48)*4);
+
+function drawBackground(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  // gradient
+  const g = ctx.createLinearGradient(0,0,0,canvas.height);
+  g.addColorStop(0, 'rgba(243,186,47,0.05)');
+  g.addColorStop(1, 'rgba(7,16,51,0.02)');
+  // compute bounds
+  const min = Math.min(...data), max = Math.max(...data);
+  const range = (max - min) || 1;
+  const step = canvas.width / (data.length - 1);
+  // path
+  ctx.beginPath();
+  data.forEach((v,i)=>{
+    const x = i * step;
+    const y = canvas.height - ((v - min) / range) * canvas.height;
+    if (i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(243,186,47,0.20)'; // soft gold
+  ctx.stroke();
+  // fill
+  ctx.lineTo(canvas.width, canvas.height);
+  ctx.lineTo(0, canvas.height);
+  ctx.closePath();
+  ctx.fillStyle = g;
+  ctx.fill();
+}
+
+/* push new point periodically and animate */
+let firstFrame = false;
+function tick(){
+  const last = data[data.length-1];
+  const next = last + (Math.random()-0.5) * (Math.random()*6 + 1);
+  data.push(next); data.shift();
+  drawBackground();
+  if (!firstFrame){ firstFrame = true; setTimeout(hideLoader, 420); }
+}
+setInterval(tick, 900);
+drawBackground();
+/* safety hide */
+setTimeout(()=> { if (!firstFrame) hideLoader(); }, 4500);
+
+/* ---- loader hide ---- */
+const loader = document.getElementById('loader');
+const main = document.getElementById('main');
+function hideLoader(){ loader.classList.add('hidden'); main.removeAttribute('aria-hidden'); }
+
+/* ---- chip toggles (visual) ---- */
+document.querySelectorAll('.chip').forEach(chip=>{
+  const cb = chip.querySelector('input[type="checkbox"]');
+  if (cb.checked) chip.classList.add('checked');
+  chip.addEventListener('click', ()=> {
+    setTimeout(()=> { if (cb.checked) chip.classList.add('checked'); else chip.classList.remove('checked'); }, 0);
+  });
+});
+
+/* ---- button ripple ---- */
+document.addEventListener('click', (e)=>{
+  const btn = e.target.closest('.btn');
+  if (!btn) return;
+  const rect = btn.getBoundingClientRect();
+  const r = document.createElement('span');
+  r.className = 'ripple';
+  const size = Math.max(rect.width, rect.height) * 1.2;
+  r.style.width = r.style.height = size + 'px';
+  r.style.left = ((e.clientX || rect.left + rect.width/2) - rect.left - size/2) + 'px';
+  r.style.top = ((e.clientY || rect.top + rect.height/2) - rect.top - size/2) + 'px';
+  btn.appendChild(r);
+  setTimeout(()=> r.remove(), 700);
+});
+
+/* ---- mailto builder & form behavior ---- */
+const form = document.getElementById('investForm');
+const modal = document.getElementById('modal');
+const closeModal = document.getElementById('closeModal');
+function getContacts(){ return Array.from(document.querySelectorAll('input[name="contact"]:checked')).map(i=>i.value); }
+function buildMessage(fd){
+  const contacts = getContacts().join(', ') || 'email';
+  return [
+    'New investor signup',
+    '',
+    'Full name: ' + (fd.get('fullName') || ''),
+    'Email: ' + (fd.get('email') || ''),
+    'Phone: ' + (fd.get('phone') || ''),
+    'Country: ' + (fd.get('country') || ''),
+    'State/Region: ' + (fd.get('state') || ''),
+    'Wallet: ' + (fd.get('wallet') || ''),
+    'Preferred contact platforms: ' + contacts,
+    '',
+    'Notes:',
+    fd.get('notes') || '(none)',
+    '',
+    '---',
+    'This message was drafted by the investor signup page. Support will contact to help set up investments.'
+  ].join('\n');
+}
+
+/* preview opens draft */
+document.getElementById('previewBtn').addEventListener('click', ()=>{
+  const fd = new FormData(form);
+  const subject = encodeURIComponent('Investor Signup — Draft');
+  const body = encodeURIComponent(buildMessage(fd));
+  const mailto = `mailto:${encodeURIComponent(COMPANY_EMAIL)}?subject=${subject}&body=${body}`;
+  window.open(mailto, '_blank');
+});
+
+/* submit: validate, open mailto, show modal */
+form.addEventListener('submit', (e)=>{
+  e.preventDefault();
+  // required check
+  const requiredIds = ['fullName','email','phone','country'];
+  let ok = true;
+  requiredIds.forEach(id=>{
+    const el = document.getElementById(id);
+    if (!el || !el.value){ ok = false; if (el) { el.style.boxShadow = '0 8px 30px rgba(220,20,60,0.08)'; setTimeout(()=> el.style.boxShadow = '', 1400); } }
+  });
+  if (!ok) return;
+  const fd = new FormData(form);
+  const subject = encodeURIComponent('Investor Signup');
+  const body = encodeURIComponent(buildMessage(fd));
+  const mailto = `mailto:${encodeURIComponent(COMPANY_EMAIL)}?subject=${subject}&body=${body}`;
+  // open mail client
+  window.location.href = mailto;
+  // show modal to confirm draft prepared
+  modal.classList.add('show'); modal.setAttribute('aria-hidden','false');
+});
+
+/* close modal */
+document.getElementById('closeModal').addEventListener('click', ()=>{
+  modal.classList.remove('show'); modal.setAttribute('aria-hidden','true');
+});
+document.addEventListener('keydown', (e)=> { if (e.key === 'Escape' && modal.classList.contains('show')) { modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); } });
+</script>
+</body>
+</html>
