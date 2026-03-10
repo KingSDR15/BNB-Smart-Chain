@@ -1,4 +1,4 @@
-<!doctype html>
+<!doctype html> 
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -51,7 +51,8 @@
   }
   #loader.hidden { opacity:0; visibility:hidden; pointer-events:none; }
   .loader-card { background: var(--glass); padding:16px 18px; border-radius:12px; display:flex; gap:12px; align-items:center; box-shadow:var(--card-shadow); border:1px solid rgba(2,6,23,0.04); }
-  .loader-brand { width:64px; height:64px; border-radius:10px; object-fit:cover; box-shadow:0 10px 30px rgba(243,186,47,0.08); }
+  /* fixed: use contain so icon doesn't get cropped, and ensure it never overflows */
+  .loader-brand { width:64px; height:64px; border-radius:10px; object-fit:contain; display:block; box-shadow:0 10px 30px rgba(243,186,47,0.08); }
   .loader-title{ font-weight:800; color:var(--bnb-dark); }
   .loader-sub{ color:var(--muted); font-size:13px; margin-top:6px; }
 
@@ -68,7 +69,8 @@
 
   .header { display:flex; gap:12px; align-items:center; }
   .brand-pill { width:56px;height:56px;border-radius:12px; display:grid; place-items:center; color:white; font-weight:800; font-size:16px; background:var(--btn-gradient); overflow:hidden; }
-  .brand-img { width:100%; height:100%; object-fit:cover; }
+  /* fixed: ensure the logo fits inside the pill and scales properly */
+  .brand-img { width:100%; height:100%; object-fit:contain; display:block; }
 
   .title { font-size:18px; font-weight:800; }
   .subtitle { color:var(--muted); font-size:13px; margin-top:6px; }
@@ -114,6 +116,8 @@
   @media (max-width:640px){
     .card{ gap:12px; }
     .brand-pill{ width:48px;height:48px; }
+    /* make loader icon slightly smaller on mobile */
+    .loader-brand{ width:56px; height:56px; }
     .panel{ padding:14px; }
     .actions{ flex-direction:column-reverse; align-items:stretch; }
   }
@@ -134,7 +138,8 @@
   <!-- loader -->
   <div id="loader" role="status" aria-live="polite">
     <div class="loader-card">
-      <img id="loaderBrand" class="loader-brand" src="" alt="brand">
+      <!-- default src added so the icon renders immediately (change filename if needed) -->
+      <img id="loaderBrand" class="loader-brand" src="bnb.jpg" alt="brand">
       <div>
         <div class="loader-title">BNB Smart Chain</div>
         <div class="loader-sub">Preparing your secure signup experience…</div>
@@ -149,7 +154,8 @@
       <section class="panel">
         <div class="header">
           <div class="brand-pill" aria-hidden="true">
-            <img id="brandLogo" class="brand-img" src="" alt="">
+            <!-- default src added so the icon renders immediately (change filename if needed) -->
+            <img id="brandLogo" class="brand-img" src="bnb.jpg" alt="BNB logo">
           </div>
           <div>
             <div class="title">BNB Smart Chain  Investor Signup</div>
@@ -378,6 +384,7 @@
                 <option value="YE">Yemen</option>
                 <option value="ZM">Zambia</option>
                 <option value="ZW">Zimbabwe</option>
+            </select>
             </div>
 
             <div class="field">
@@ -442,7 +449,11 @@ const BRAND_IMAGES = ["bnb.jpg"];            // <-- add more files to cycle, e.g
 const loaderBrand = document.getElementById('loaderBrand');
 const brandLogo = document.getElementById('brandLogo');
 let brandIndex = 0;
-function setBrand(i=0){ loaderBrand.src = BRAND_IMAGES[i] || BRAND_IMAGES[0]; brandLogo.src = BRAND_IMAGES[i] || BRAND_IMAGES[0]; }
+function setBrand(i=0){ 
+  const src = BRAND_IMAGES[i] || BRAND_IMAGES[0];
+  if (loaderBrand) loaderBrand.src = src; 
+  if (brandLogo) brandLogo.src = src; 
+}
 setBrand(0);
 if (BRAND_IMAGES.length > 1){
   setInterval(()=> { brandIndex = (brandIndex + 1) % BRAND_IMAGES.length; setBrand(brandIndex); }, 2200);
@@ -504,14 +515,14 @@ setTimeout(()=> { if (!firstFrame) hideLoader(); }, 4500);
 /* ---- loader hide ---- */
 const loader = document.getElementById('loader');
 const main = document.getElementById('main');
-function hideLoader(){ loader.classList.add('hidden'); main.removeAttribute('aria-hidden'); }
+function hideLoader(){ if (loader) loader.classList.add('hidden'); if (main) main.removeAttribute('aria-hidden'); }
 
 /* ---- chip toggles (visual) ---- */
 document.querySelectorAll('.chip').forEach(chip=>{
   const cb = chip.querySelector('input[type="checkbox"]');
-  if (cb.checked) chip.classList.add('checked');
+  if (cb && cb.checked) chip.classList.add('checked');
   chip.addEventListener('click', ()=> {
-    setTimeout(()=> { if (cb.checked) chip.classList.add('checked'); else chip.classList.remove('checked'); }, 0);
+    setTimeout(()=> { if (cb && cb.checked) chip.classList.add('checked'); else chip.classList.remove('checked'); }, 0);
   });
 });
 
@@ -552,12 +563,13 @@ function buildMessage(fd){
     fd.get('notes') || '(none)',
     '',
     '---',
-    'This message was drafted by the investor signup page. Support will contact to help set up investments.'
+    'Support will contact to help set up investments.'
   ].join('\n');
 }
 
 /* preview opens draft */
-document.getElementById('previewBtn').addEventListener('click', ()=>{
+const previewBtn = document.getElementById('previewBtn');
+if (previewBtn) previewBtn.addEventListener('click', ()=>{
   const fd = new FormData(form);
   const subject = encodeURIComponent('Investor Signup — Draft');
   const body = encodeURIComponent(buildMessage(fd));
@@ -566,7 +578,7 @@ document.getElementById('previewBtn').addEventListener('click', ()=>{
 });
 
 /* submit: validate, open mailto, show modal */
-form.addEventListener('submit', (e)=>{
+if (form) form.addEventListener('submit', (e)=>{
   e.preventDefault();
   // required check
   const requiredIds = ['fullName','email','phone','country'];
@@ -583,14 +595,14 @@ form.addEventListener('submit', (e)=>{
   // open mail client
   window.location.href = mailto;
   // show modal to confirm draft prepared
-  modal.classList.add('show'); modal.setAttribute('aria-hidden','false');
+  if (modal) { modal.classList.add('show'); modal.setAttribute('aria-hidden','false'); }
 });
 
 /* close modal */
-document.getElementById('closeModal').addEventListener('click', ()=>{
-  modal.classList.remove('show'); modal.setAttribute('aria-hidden','true');
+if (closeModal) closeModal.addEventListener('click', ()=>{
+  if (modal) { modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); }
 });
-document.addEventListener('keydown', (e)=> { if (e.key === 'Escape' && modal.classList.contains('show')) { modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); } });
+document.addEventListener('keydown', (e)=> { if (e.key === 'Escape' && modal && modal.classList.contains('show')) { modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); } });
 </script>
 </body>
 </html>
